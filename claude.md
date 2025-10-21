@@ -4,25 +4,54 @@
 
 A multi-agent system built with Claude Agent SDK that takes any topic and automatically creates a professional PowerPoint presentation with research, charts, tables, and branded styling.
 
-## How It Works
+## Architecture: Orchestrator-Workers Pattern
 
-The system uses 4 agents in sequence:
+Following Anthropic's ["Building Effective Agents"](https://www.anthropic.com/engineering/building-effective-agents) guidance, this system uses an **orchestrator-workers pattern** where an LLM-driven orchestrator makes decisions and delegates to specialized workers.
 
-1. **Orchestrator Agent** - Controls the workflow
-2. **Research Agent** - Uses WebSearch and WebFetch to find current information
-3. **Slide Markdown Creator** - Converts research into YAML slide definitions
-4. **PPTX Generator** - Creates the PowerPoint file using Node.js + pptxgenjs
+### The Agents
+
+1. **Orchestrator Agent** (LLM-driven decision maker)
+   - Analyzes the topic and plans the approach
+   - Delegates to specialist workers via Task tool
+   - Reviews quality of research and slides
+   - Decides when to proceed to next step
+   - Makes adaptive decisions (e.g., "need more data")
+
+2. **Research Specialist** (Worker)
+   - Uses WebSearch and WebFetch to gather current information
+   - Focuses on quantitative data for charts
+   - Returns structured findings to orchestrator
+
+3. **Slide Designer** (Worker)
+   - Transforms research into JSON slide definitions
+   - Creates diverse slide types (charts, tables, big numbers)
+   - Returns validated JSON to orchestrator
+
+4. **PPTX Generator** (Worker - commented out for now)
+   - Will generate PowerPoint file from JSON slides
+   - Uses Node.js + pptxgenjs
 
 ## Current Implementation
 
-Located in: `previous_example/powerpoint_agents_enhanced.py`
+**Main file:** `main.py`
 
-**Flow:**
-- Each agent uses `query()` from Claude Agent SDK
-- Research data passed as text between agents
-- Slide definitions saved to markdown file with YAML blocks
-- Node.js script generated and executed to create PPTX
-- Costs tracked and reported at end
+**Key Features:**
+- ✅ Real orchestrator that makes decisions (not hardcoded workflow)
+- ✅ Uses `ClaudeSDKClient` for session management
+- ✅ JSON format instead of YAML (more robust, easier to parse)
+- ✅ Research materials saved to session folder
+- ✅ Organized output in timestamped session folders
+- ✅ Detailed cost breakdown at end
+- ✅ Charts require "insight" text (context/explanation)
+- ✅ Big numbers require "context" text
+
+**Session Output:**
+```
+sessions/
+└── YYYYMMDD_HHMMSS_topic_name/
+    ├── research.md    # Research findings
+    └── slides.json    # Slide definitions
+```
 
 ## Brand Styling
 
@@ -46,98 +75,133 @@ Defined in `.claude/skills/brand-guidelines.md`
 
 ## Supported Slide Types
 
-8 types using YAML format:
+8 types using JSON format:
 
 ### 1. TITLE
-```yaml
-title: Main Title Here
-subtitle: Subtitle Here
+```json
+{
+  "type": "title",
+  "title": "Main Title Here",
+  "subtitle": "Subtitle Here"
+}
 ```
 
 ### 2. BULLETS
-```yaml
-title: Slide Title
-bullets:
-  - Point 1
-  - Point 2
+```json
+{
+  "type": "bullets",
+  "title": "Slide Title",
+  "bullets": ["Point 1", "Point 2", "Point 3"]
+}
 ```
 
-### 3. CHART_BAR
-```yaml
-title: Chart Title
-chart_type: bar
-data:
-  labels: ["Q1", "Q2", "Q3"]
-  values: [65, 45, 85]
-description: Brief description
+### 3. CHART_BAR (with insight)
+```json
+{
+  "type": "chart_bar",
+  "title": "Chart Title",
+  "data": {
+    "labels": ["Q1", "Q2", "Q3"],
+    "values": [65, 45, 85]
+  },
+  "insight": "Key insight explaining what this shows - required!"
+}
 ```
 
-### 4. CHART_PIE
-```yaml
-title: Market Share
-chart_type: pie
-data:
-  labels: ["A", "B", "C"]
-  values: [40, 35, 25]
+### 4. CHART_PIE (with insight)
+```json
+{
+  "type": "chart_pie",
+  "title": "Market Share",
+  "data": {
+    "labels": ["A", "B", "C"],
+    "values": [40, 35, 25]
+  },
+  "insight": "Key finding from this data - required!"
+}
 ```
 
-### 5. CHART_LINE
-```yaml
-title: Growth Trend
-chart_type: line
-data:
-  labels: ["2020", "2021", "2022"]
-  values: [30, 45, 60]
+### 5. CHART_LINE (with insight)
+```json
+{
+  "type": "chart_line",
+  "title": "Growth Trend",
+  "data": {
+    "labels": ["2020", "2021", "2022", "2023"],
+    "values": [30, 45, 60, 75]
+  },
+  "insight": "What does this trend tell us? - required!"
+}
 ```
 
 ### 6. TABLE
-```yaml
-title: Comparison
-table:
-  headers: ["Feature", "Option A", "Option B"]
-  rows:
-    - ["Cost", "$100", "$150"]
-    - ["Speed", "Fast", "Very Fast"]
+```json
+{
+  "type": "table",
+  "title": "Comparison",
+  "headers": ["Feature", "Option A", "Option B"],
+  "rows": [
+    ["Cost", "$100", "$150"],
+    ["Speed", "Fast", "Very Fast"]
+  ]
+}
 ```
 
 ### 7. TWO_COLUMN
-```yaml
-title: Comparison
-left_column:
-  heading: "Before"
-  bullets: ["Point 1", "Point 2"]
-right_column:
-  heading: "After"
-  bullets: ["Point 1", "Point 2"]
+```json
+{
+  "type": "two_column",
+  "title": "Comparison",
+  "left": {
+    "heading": "Before",
+    "bullets": ["Point 1", "Point 2"]
+  },
+  "right": {
+    "heading": "After",
+    "bullets": ["Point 1", "Point 2"]
+  }
+}
 ```
 
-### 8. BIG_NUMBER
-```yaml
-title: Key Metrics
-big_numbers:
-  - number: "85%"
-    label: "Satisfaction"
-  - number: "$2.5M"
-    label: "Revenue"
+### 8. BIG_NUMBER (with context)
+```json
+{
+  "type": "big_number",
+  "title": "Key Metrics",
+  "numbers": [
+    {"value": "85%", "label": "Satisfaction"},
+    {"value": "$2.5M", "label": "Revenue"}
+  ],
+  "context": "Why these numbers matter - required!"
+}
 ```
 
 ## Usage
 
 ```bash
-# Run the system
-python previous_example/powerpoint_agents_enhanced.py "Your Topic"
+# Run the orchestrator
+python main.py "Your Topic Here"
 
-# Or with explicit topic
-python previous_example/powerpoint_agents_enhanced.py
+# Or interactive mode
+python main.py
 # Then enter topic when prompted
 ```
 
+**What Happens:**
+1. Orchestrator analyzes the topic
+2. Delegates to research specialist → gathers data
+3. Reviews research quality (may request more)
+4. Delegates to slide designer → creates JSON slides
+5. Reviews slide quality and variety
+6. Saves research.md and slides.json to session folder
+7. Displays detailed cost breakdown
+
 **Output:**
-1. Research findings printed to console
-2. Slide structure created
-3. Markdown file saved: `slides_Your_Topic.md`
-4. PowerPoint file created: `Your_Topic.pptx`
-5. Cost breakdown displayed
+```
+sessions/YYYYMMDD_HHMMSS_topic_name/
+├── research.md    # Raw research findings with data
+└── slides.json    # Array of slide objects
+```
 
 ## Setup
 
@@ -151,7 +215,17 @@ ANTHROPIC_API_KEY=your_key_here
 pip install claude-agent-sdk anyio rich
 ```
 
-### Node.js Dependencies
+### Node.js Dependencies (for future PPTX generation)
 ```bash
 npm install -g pptxgenjs js-yaml
 ```
+
+## Previous Implementation
+
+The original version (`previous_example/powerpoint_agents_enhanced.py`) used:
+- Hardcoded prompt chaining (sequential agents)
+- YAML format (fragile)
+- Each agent in new session via `query()`
+- Files saved to current directory
+
+This has been replaced with the orchestrator-workers pattern in `main.py`.

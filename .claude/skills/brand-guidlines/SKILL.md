@@ -1,6 +1,6 @@
 ---
 name: brand-guidelines
-description: Applies brand colors and typography to any sort of powerpoint
+description: Applies brand colors and typography to any sort of powerpoint/pptx. Can use with pptxgenjs or other pptx creation library
 ---
 
 # PowerPoint Brand Guidelines
