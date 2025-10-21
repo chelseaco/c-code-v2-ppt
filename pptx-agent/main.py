@@ -12,8 +12,8 @@ from rich.markdown import Markdown
 
 console = Console()
 
-# Create sessions directory if it doesn't exist
-SESSIONS_DIR = Path(__file__).parent / "sessions"
+# Create sessions directory if it doesn't exist (in same directory as script)
+SESSIONS_DIR = Path("sessions")
 SESSIONS_DIR.mkdir(exist_ok=True)
 
 
@@ -38,9 +38,16 @@ def print_content(content: str):
 
 
 async def main():
+    # Check for --test flag
+    test_mode = "--test" in sys.argv or "--quick" in sys.argv
+    args = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
+
+    if test_mode:
+        console.print("[yellow]⚡ TEST MODE: Quick research, fewer slides[/yellow]")
+
     # Get topic from command line or prompt
-    if len(sys.argv) > 1:
-        topic = " ".join(sys.argv[1:])
+    if len(args) > 0:
+        topic = " ".join(args)
     else:
         topic = console.input("[bold]Enter a topic for the PowerPoint:[/bold] ").strip()
         if not topic:
@@ -179,6 +186,7 @@ CRITICAL RULES:
 
     # Orchestrator options
     orchestrator_options = ClaudeAgentOptions(
+        setting_sources=["project"],  # Load skills from .claude/skills/
         system_prompt=f"""You are a presentation project manager orchestrating PowerPoint creation.
 
 Your job: Create a professional PowerPoint on the given topic by delegating to specialized workers.
@@ -211,7 +219,7 @@ Your strategy:
    - Ensure charts have insight/context text
    - Ensure numerical data from research is used
 6. Save the final slide JSON to a file using Write tool
-   - Use this EXACT path: {session_folder}/slides.json
+   - Use this EXACT path: slides.json (working directory is already set to session folder)
    - Do not change the path or filename
 
 Make decisions about:
@@ -219,12 +227,6 @@ Make decisions about:
 - How many slides are appropriate for this topic?
 - What mix of slide types makes sense?
 - Is the content ready to save?
-
-Brand guidelines to mention to slide-designer:
-- Navy Blue #050F24, Gold #BB934D, Cream White #FAF8F5
-- Use gold sparingly for impact
-- Max 4-5 bullets per slide
-- 30-40% white space
 
 Be thoughtful and strategic. You're managing the project, not just executing steps.""",
 
@@ -242,15 +244,28 @@ Be thoughtful and strategic. You're managing the project, not just executing ste
     cost_data = None
     async with ClaudeSDKClient(options=orchestrator_options) as client:
         # Give the orchestrator the task
-        await client.query(f"""Create a professional PowerPoint presentation on: {topic}
+        if test_mode:
+            task_instructions = f"""Create a QUICK test PowerPoint presentation on: {topic}
+
+TEST MODE - Keep it minimal to save costs:
+1. Research: Do ONE quick web search, gather 2-3 key facts only
+2. Save the research findings to: research.md
+3. Slides: Create just 4-5 slides total (title + 3-4 content slides)
+4. Save the final slides to: slides.json
+
+Keep it fast and simple - this is just a test!"""
+        else:
+            task_instructions = f"""Create a professional PowerPoint presentation on: {topic}
 
 Use your available workers to:
 1. Research the topic thoroughly (focus on getting good data for charts!)
-2. Save the research findings to a file: {session_folder}/research.md
+2. Save the research findings to a file: research.md
 3. Design engaging slides with diverse types (charts, tables, big numbers, etc.)
-4. Save the final slides to: {session_folder}/slides.json
+4. Save the final slides to: slides.json
 
-Think through each step and make quality decisions about when to proceed.""")
+Think through each step and make quality decisions about when to proceed."""
+
+        await client.query(task_instructions)
 
         # Collect all messages
         async for message in client.receive_response():
@@ -302,7 +317,8 @@ Think through each step and make quality decisions about when to proceed.""")
     console.print(f"[green]✓[/green] Files saved:")
     console.print(f"    - research.md (research findings)")
     console.print(f"    - slides.json (slide definitions)")
-    console.print("[dim]Note: PPTX generation is commented out - implement that next![/dim]")
+    console.print(f"\n[bold cyan]Next step:[/bold cyan] Generate PowerPoint file")
+    console.print(f"[dim]Run: python generate_pptx.py \"{session_folder.name}\"[/dim]")
 
 
 if __name__ == "__main__":

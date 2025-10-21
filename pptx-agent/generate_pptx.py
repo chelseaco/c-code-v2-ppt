@@ -39,13 +39,13 @@ async def main():
         session_path = Path(sys.argv[1])
         # If path doesn't exist and doesn't start with "sessions/", try adding it
         if not session_path.exists() and not str(session_path).startswith("sessions/"):
-            sessions_dir = Path(__file__).parent / "sessions"
+            sessions_dir = Path("sessions")
             session_path = sessions_dir / sys.argv[1]
     else:
         session_input = console.input("[bold]Enter path to session folder:[/bold] ").strip()
         if not session_input:
             # Default to most recent session
-            sessions_dir = Path(__file__).parent / "sessions"
+            sessions_dir = Path("sessions")
             sessions = sorted(sessions_dir.glob("20*"), reverse=True)
             if sessions:
                 session_path = sessions[0]
@@ -57,7 +57,7 @@ async def main():
             session_path = Path(session_input)
             # If path doesn't exist and doesn't start with "sessions/", try adding it
             if not session_path.exists() and not str(session_path).startswith("sessions/"):
-                sessions_dir = Path(__file__).parent / "sessions"
+                sessions_dir = Path("sessions")
                 session_path = sessions_dir / session_input
 
     # Validate session folder
@@ -150,6 +150,7 @@ Make decisions about:
 
 Be thorough and ensure the PowerPoint is created successfully.""",
 
+        setting_sources=["project"],  # Load skills from .claude/skills/
         allowed_tools=["Task", "Bash", "Read"],
         cwd=str(session_path),
         agents={
