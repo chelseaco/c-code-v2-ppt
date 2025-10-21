@@ -32,7 +32,7 @@ def print_content(content: str):
                 md = Markdown(content)
                 console.print(md)
                 return
-            except:
+            except Exception:
                 pass
         console.print(content)
 
@@ -261,7 +261,7 @@ Think through each step and make quality decisions about when to proceed.""")
                         print_content(block.text)
                     elif hasattr(block, 'name') and hasattr(block, 'input'):
                         # Tool use
-                        console.print(f"\n[yellow]� Using tool: {block.name}[/yellow]")
+                        console.print(f"\n[yellow]→ Using tool: {block.name}[/yellow]")
 
             # Print result message
             if hasattr(message, 'subtype') and message.subtype in ['success', 'error']:
@@ -269,14 +269,39 @@ Think through each step and make quality decisions about when to proceed.""")
                 console.print(f"Status: {message.subtype}")
                 console.print(f"Duration: {message.duration_ms / 1000:.2f}s")
                 console.print(f"Turns: {message.num_turns}")
-                if message.total_cost_usd:
-                    console.print(f"Cost: ${message.total_cost_usd:.6f}")
+
+                # Store cost data for detailed breakdown
+                if hasattr(message, 'usage') and hasattr(message, 'total_cost_usd'):
+                    cost_data = {
+                        'usage': message.usage,
+                        'total_cost_usd': message.total_cost_usd
+                    }
+
                 if message.result:
                     console.print(f"\n[bold green]Result:[/bold green]")
                     print_content(message.result)
 
+    # Print detailed cost breakdown
+    print_section("COST SUMMARY")
+    if cost_data:
+        console.print(f"[bold]Total Cost:[/bold] ${cost_data['total_cost_usd']:.6f}")
+        if 'usage' in cost_data and cost_data['usage']:
+            usage = cost_data['usage']
+            console.print(f"\n[dim]Token Usage:[/dim]")
+            console.print(f"  Input tokens: {usage.get('input_tokens', 0):,}")
+            console.print(f"  Output tokens: {usage.get('output_tokens', 0):,}")
+            if usage.get('cache_creation_input_tokens'):
+                console.print(f"  Cache creation tokens: {usage.get('cache_creation_input_tokens', 0):,}")
+            if usage.get('cache_read_input_tokens'):
+                console.print(f"  Cache read tokens: {usage.get('cache_read_input_tokens', 0):,}")
+    else:
+        console.print("[yellow]No cost data available[/yellow]")
+
     print_section("DONE")
-    console.print("[green][/green] Slide markdown file should be created")
+    console.print(f"[green]✓[/green] Session folder: [bold]{session_folder}[/bold]")
+    console.print(f"[green]✓[/green] Files saved:")
+    console.print(f"    - research.md (research findings)")
+    console.print(f"    - slides.json (slide definitions)")
     console.print("[dim]Note: PPTX generation is commented out - implement that next![/dim]")
 
 
