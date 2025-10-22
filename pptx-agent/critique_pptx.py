@@ -111,7 +111,7 @@ async def convert_pptx_to_images(args: dict[str, Any]) -> dict[str, Any]:
         if hasattr(e, 'response') and e.response is not None:
             error_msg += f"\nStatus: {e.response.status_code}"
             error_msg += f"\nResponse: {e.response.text[:1000]}"
-            error_msg += f"\nHeaders sent: X-API-Key present: {bool(api_key)}"
+            error_msg += f"\nHeaders sent: X-API-Key present"
 
         return {
             "content": [{
