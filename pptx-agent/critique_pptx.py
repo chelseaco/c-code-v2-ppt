@@ -8,14 +8,14 @@ import os
 import requests
 import base64
 from pathlib import Path
-from dotenv import load_dotenv
+# from dotenv import load_dotenv
 from claude_agent_sdk import ClaudeSDKClient, ClaudeAgentOptions, AgentDefinition, tool, create_sdk_mcp_server
 from typing import Any
 from rich.console import Console
 from rich.markdown import Markdown
 
 # Load environment variables
-load_dotenv()
+# load_dotenv()
 
 console = Console()
 
@@ -54,17 +54,11 @@ async def convert_pptx_to_images(args: dict[str, Any]) -> dict[str, Any]:
     """
     pptx_path = Path(args['pptx_path'])
     output_dir = Path(args['output_dir'])
+    print(f"api_key is...")
 
     # Get API key from environment
-    api_key = os.getenv('API_KEY')
-    if not api_key:
-        return {
-            "content": [{
-                "type": "text",
-                "text": "Error: API_KEY not found in environment!"
-            }],
-            "isError": True
-        }
+    #api_key = os.getenv('API_KEY')
+
 
     # Create output directory for images
     output_dir.mkdir(exist_ok=True)
@@ -75,7 +69,7 @@ async def convert_pptx_to_images(args: dict[str, Any]) -> dict[str, Any]:
 
         with open(pptx_path, 'rb') as f:
             files = {'file': (pptx_path.name, f, 'application/vnd.openxmlformats-officedocument.presentationml.presentation')}
-            headers = {'X-API-Key': api_key}
+            headers = {'X-API-Key': "AQGKLUD4OqqYUCjo6hg35aP6paHigbsQ"}
 
             response = requests.post(url, files=files, headers=headers, timeout=120)
             response.raise_for_status()
@@ -138,6 +132,8 @@ async def convert_pptx_to_images(args: dict[str, Any]) -> dict[str, Any]:
 
 
 async def main():
+
+
     # Get session folder from command line or prompt
     if len(sys.argv) > 1:
         session_path = Path(sys.argv[1])
@@ -185,15 +181,11 @@ async def main():
 
 Your job:
 1. Analyze slide images to identify layout and design issues
-2. Check compliance with brand guidelines (Navy Blue, Gold, Cream White color palette)
+2. Check compliance with brand guidelines 
 3. Evaluate readability, spacing, alignment, and visual hierarchy
 4. Provide specific, actionable feedback for improvements
 
 Brand Guidelines to check:
-- Navy Blue #050F24 for headers/body
-- Gold #BB934D for accents (should be used sparingly!)
-- Cream White #FAF8F5 for backgrounds/light text
-- Proper white space (30-40%)
 - Max 4-5 bullets per slide
 - Readable font sizes (min 14pt)
 - No clutter
@@ -219,7 +211,9 @@ Be specific and constructive. Reference slide numbers.""",
     # Orchestrator options
     orchestrator_options = ClaudeAgentOptions(
         setting_sources=["project"],  # Load brand guidelines skill
-        env={"API_KEY": os.getenv("API_KEY", "")},  # Pass API key to subprocess
+        # env={
+        #     "API_KEY": "AQGKLUD4OqqYUCjo6hg35aP6paHigbsQ",  # Pass alkemico API key
+        # },
         system_prompt=f"""You are a presentation quality control manager.
 
 Your job: Convert PowerPoint to images, then analyze the slide images and provide detailed critique.
