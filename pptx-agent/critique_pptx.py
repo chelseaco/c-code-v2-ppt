@@ -6,7 +6,6 @@ import asyncio
 import sys
 import os
 import requests
-import base64
 from pathlib import Path
 # from dotenv import load_dotenv
 from claude_agent_sdk import ClaudeSDKClient, ClaudeAgentOptions, AgentDefinition, tool, create_sdk_mcp_server
@@ -54,7 +53,8 @@ async def convert_pptx_to_images(args: dict[str, Any]) -> dict[str, Any]:
     """
     pptx_path = Path(args['pptx_path'])
     output_dir = Path(args['output_dir'])
-    print(f"api_key is...")
+    print(f"pptx_path {pptx_path}")
+    print(f"output_dir {output_dir}")
 
     # Get API key from environment
     #api_key = os.getenv('API_KEY')
@@ -64,8 +64,8 @@ async def convert_pptx_to_images(args: dict[str, Any]) -> dict[str, Any]:
     output_dir.mkdir(exist_ok=True)
 
     try:
-        # Call alkemico API
-        url = "https://pptx.alkemico.com/convert-slide/"
+        # Call alkemico API (correct endpoint with plural 'slides')
+        url = "https://pptx.alkemico.com/convert-slides/"
 
         with open(pptx_path, 'rb') as f:
             files = {'file': (pptx_path.name, f, 'application/vnd.openxmlformats-officedocument.presentationml.presentation')}
@@ -74,35 +74,40 @@ async def convert_pptx_to_images(args: dict[str, Any]) -> dict[str, Any]:
             response = requests.post(url, files=files, headers=headers, timeout=120)
             response.raise_for_status()
 
-        # Save images from response
+        # Parse response - API returns URLs to images
         data = response.json()
+
+        print(data)
+
+        if 'images' not in data:
+            return {
+                "content": [{
+                    "type": "text",
+                    "text": f"Unexpected API response format: {data}"
+                }],
+                "isError": True
+            }
+
+        image_urls = data['images']
+        session_id = data.get('session_id', 'unknown')
+
+        # Download images from URLs
         image_count = 0
+        for idx, img_url in enumerate(image_urls, 1):
+            image_path = output_dir / f"slide_{idx}.png"
 
-        # Handle different possible response formats
-        if 'slides' in data:
-            # Format 1: Array of slide data
-            for idx, slide_data in enumerate(data['slides'], 1):
-                image_path = output_dir / f"slide_{idx}.png"
-                if 'image' in slide_data:
-                    img_data = base64.b64decode(slide_data['image'])
-                    with open(image_path, 'wb') as img_file:
-                        img_file.write(img_data)
-                    image_count += 1
+            # Download image from URL
+            img_response = requests.get(img_url, timeout=30)
+            img_response.raise_for_status()
 
-        elif 'images' in data:
-            # Format 2: Direct image array
-            for idx, img_data in enumerate(data['images'], 1):
-                image_path = output_dir / f"slide_{idx}.png"
-                if isinstance(img_data, str):
-                    img_bytes = base64.b64decode(img_data)
-                    with open(image_path, 'wb') as img_file:
-                        img_file.write(img_bytes)
-                    image_count += 1
+            with open(image_path, 'wb') as img_file:
+                img_file.write(img_response.content)
+            image_count += 1
 
         return {
             "content": [{
                 "type": "text",
-                "text": f"Successfully converted {image_count} slides to PNG images in {output_dir}/"
+                "text": f"Successfully converted {image_count} slides to PNG images in {output_dir}/ (session: {session_id})"
             }]
         }
 
@@ -171,8 +176,6 @@ async def main():
     console.print(f"[dim]Found PPTX: {pptx_path}[/dim]")
 
     print_section("PPTX CRITIQUE AGENT STARTING")
-
-    images_dir = session_path / "slide_images"
 
     # Define critique agent
     layout_critic = AgentDefinition(
