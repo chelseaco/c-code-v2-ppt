@@ -1,6 +1,6 @@
 """
-PPTX Critique Agent
-Converts PowerPoint slides to images and critiques the layout
+PPTX Critique and Regeneration Agent
+Converts PowerPoint slides to images, critiques the layout, and generates an improved version
 """
 import asyncio
 import sys
@@ -184,7 +184,7 @@ async def main():
 
 Your job:
 1. Analyze slide images to identify layout and design issues
-2. Check compliance with brand guidelines 
+2. Check compliance with brand guidelines
 3. Evaluate readability, spacing, alignment, and visual hierarchy
 4. Provide specific, actionable feedback for improvements
 
@@ -203,6 +203,45 @@ Be specific and constructive. Reference slide numbers.""",
         tools=["Read"]
     )
 
+    # Define regenerator agent
+    pptx_regenerator = AgentDefinition(
+        description="PowerPoint regeneration specialist who creates improved presentation scripts based on critique feedback",
+        prompt=f"""You are a PowerPoint generation specialist who improves presentations based on design critique.
+
+Your job:
+1. Read the critique_report.md to understand design issues
+2. Read the original slides.json to see the slide structure
+3. Create an improved generate_pptx_v2.py script that addresses the critique
+4. The new script should fix layout issues while maintaining content
+
+Key improvements to make:
+- Adjust font sizes for readability
+- Reduce bullet points if too many (max 4-5)
+- Improve spacing and alignment
+- Fix any brand guideline violations
+- Maintain all chart data and insights
+
+The generate_pptx_v2.py script should:
+- Read slides.json
+- Use pptxgenjs via Node.js (same approach as original)
+- Apply brand guidelines from the skill
+- Output to: presentation_v2.pptx
+- Include all improvements from the critique
+
+Available tools:
+- Read: To read critique_report.md and slides.json
+- Write: To create generate_pptx_v2.py
+
+Current session: {session_path}
+Files available:
+- critique_report.md (design feedback)
+- slides.json (original slide data)
+- presentation.pptx (original presentation)
+
+Create a complete, runnable Python script that generates an improved PowerPoint.""",
+        tools=["Read", "Write"]
+    )
+
     # Create MCP server with custom tool
     # Note: Passing positional arguments to work around SDK version issue
     pptx_tools_server = create_sdk_mcp_server(
@@ -217,15 +256,17 @@ Be specific and constructive. Reference slide numbers.""",
         # env={
         #     "API_KEY": "AQGKLUD4OqqYUCjo6hg35aP6paHigbsQ",  # Pass alkemico API key
         # },
-        system_prompt=f"""You are a presentation quality control manager.
+        system_prompt=f"""You are a presentation quality control and improvement manager.
 
-Your job: Convert PowerPoint to images, then analyze the slide images and provide detailed critique.
+Your job: Convert PowerPoint to images, analyze the slides, provide critique, then generate an improved version.
 
 Available tools:
 - mcp__pptx_tools__convert_pptx_to_images: Converts the PPTX file to PNG images
+- Bash: Execute Python scripts
 
-Available specialized agent (use Task tool to delegate):
+Available specialized agents (use Task tool to delegate):
 - layout-critic: Visual design expert who analyzes slides for layout issues and brand compliance
+- pptx-regenerator: PowerPoint specialist who creates improved generation scripts based on critique
 
 PPTX file: {pptx_path}
 Session folder: {session_path}
@@ -238,15 +279,18 @@ Your strategy:
 3. Delegate to layout-critic for visual analysis of ALL slides
 4. Compile the feedback into a comprehensive critique report
 5. Save the report to: critique_report.md
+6. Delegate to pptx-regenerator to create generate_pptx_v2.py that fixes issues
+7. Execute generate_pptx_v2.py using Bash tool to create presentation_v2.pptx
 
 The critique should be organized by slide number with specific, actionable feedback.
 Focus on: brand compliance, readability, spacing, alignment, visual hierarchy, and overall impact.""",
 
         mcp_servers={"pptx_tools": pptx_tools_server},
-        allowed_tools=["Task", "Write", "Read", "mcp__pptx_tools__convert_pptx_to_images"],
+        allowed_tools=["Task", "Write", "Read", "Bash", "mcp__pptx_tools__convert_pptx_to_images"],
         cwd=str(session_path),
         agents={
             "layout-critic": layout_critic,
+            "pptx-regenerator": pptx_regenerator,
         },
         permission_mode="acceptEdits"
     )
@@ -254,16 +298,18 @@ Focus on: brand compliance, readability, spacing, alignment, visual hierarchy, a
     # Run the orchestrator
     cost_data = None
     async with ClaudeSDKClient(options=orchestrator_options) as client:
-        await client.query(f"""Analyze the PowerPoint presentation and create a detailed critique report.
+        await client.query(f"""Analyze the PowerPoint presentation, create a critique report, then generate an improved version.
 
-Steps:
-1. First, use the convert_pptx_to_images tool to convert the PPTX to images
-2. Once converted, read all slide images from slide_images/ folder
-3. Use layout-critic to analyze each slide for design and brand compliance issues
-4. Compile findings into a comprehensive report
-5. Save to: critique_report.md
+Complete workflow:
+1. Convert PPTX to images using convert_pptx_to_images tool
+2. Read all slide images from slide_images/ folder
+3. Delegate to layout-critic to analyze each slide for design and brand compliance issues
+4. Compile findings into comprehensive critique report
+5. Save critique to: critique_report.md
+6. Delegate to pptx-regenerator to create generate_pptx_v2.py that fixes the issues
+7. Execute generate_pptx_v2.py using Bash to generate presentation_v2.pptx
 
-Provide specific, actionable feedback organized by slide number.""")
+Provide specific, actionable feedback and ensure the v2 presentation addresses all critique points.""")
 
         # Collect all messages
         async for message in client.receive_response():
@@ -314,6 +360,8 @@ Provide specific, actionable feedback organized by slide number.""")
     console.print(f"[green]✓[/green] Check for:")
     console.print(f"    - slide_images/ (converted slide images)")
     console.print(f"    - critique_report.md (design feedback)")
+    console.print(f"    - generate_pptx_v2.py (improved generation script)")
+    console.print(f"    - presentation_v2.pptx (improved presentation)")
 
 
 if __name__ == "__main__":
