@@ -41,15 +41,15 @@ When reviewing slide images, check for:
 ### Readability
 - [ ] Font size minimum 14pt for body text
 - [ ] Good contrast between text and background
-- [ ] No text cutoff at edges
-- [ ] No text overlap with other elements
+- [ ] No text cutoff at edges [IMPORTANT]
+- [ ] No text overlap with other elements [VERY IMPORTANT]
 
 ### Layout Quality
 - [ ] Adequate white space
 - [ ] Proper alignment
 - [ ] Visual hierarchy clear
 - [ ] No cluttered slides
-- [ ] Maximum 4-5 bullet points per slide
+- [ ] Maximum 4-5 bullet points per slide 
 
 ### Charts & Data Visualization
 - [ ] Chart labels readable

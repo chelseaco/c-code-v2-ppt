@@ -144,10 +144,14 @@ After generating the PPTX, you should verify the visual quality:
    - Use: soffice --headless --convert-to pdf presentation.pptx --outdir ./slide_images
    - Use: convert -density 150 ./slide_images/presentation.pdf ./slide_images/slide.png
    - This creates slide-0.png, slide-1.png, etc.
-7. Read each slide image and check for issues:
+7. Read each slide image CAREFULLY and check for these CRITICAL issues:
    - Text readability (minimum 14pt font, good contrast)
-   - Layout quality (no text cutoff, proper spacing, NO OVERLAPPING TEXT)
-   - one text should NEVER be on top of another txt - thius is a FAIL
+   - Layout quality (no text cutoff, proper spacing)
+   - TEXT OVERLAP CHECK (MOST IMPORTANT):
+     * Look at EVERY piece of text on the slide
+     * Check if ANY text touches, overlaps, or appears on top of other text
+     * Check if text overlaps with decorative elements
+     * If you see ANY touching/overlapping text → CRITICAL FAILURE
    - Brand compliance (correct colors)
    - Chart clarity (readable labels, proper legends)
 8. CRITICAL: If ANY of these issues are found, you MUST regenerate:
