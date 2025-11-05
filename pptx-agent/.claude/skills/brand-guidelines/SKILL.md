@@ -13,8 +13,8 @@ description: Applies brand colors and typography to any sort of powerpoint/pptx.
 
 ## Typography
 
-- **Headers:** Marcellus, 36-44pt (titles), 24-28pt (sections) and Big Numbers (60-70 pt)
-- **Body:** DM Sans, 16-18pt
+- **Headers:** Marcellus, 36-44pt (titles), 24-28pt (sections) and Big Numbers (40-70pt)
+- **Body:** DM Sans, 16-30pt
 - **Minimum:** 14pt for any text
 
 ## Critical Rules
@@ -39,7 +39,7 @@ description: Applies brand colors and typography to any sort of powerpoint/pptx.
 
 ### Big Numbers
 - White background only
-- Numbers: Gold, 70pt 
+- Numbers: Gold, 40-70pt 
 - Center content
 - Labels: Navy, 18-24pt
 - Context text: ABOVE or BESIDE numbers, never below

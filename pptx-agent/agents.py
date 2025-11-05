@@ -129,20 +129,60 @@ CRITICAL RULES:
     )
 
 
-def get_pptx_code_generator(session_path: str) -> AgentDefinition:
-    """PPTX code generator agent - writes Node.js script using pptxgenjs"""
+def get_pptx_code_generator(session_path: str, verify_quality: bool = False) -> AgentDefinition:
+    """PPTX code generator agent - writes Node.js script using pptxgenjs with optional visual verification"""
+
+    verification_instructions = ""
+    if verify_quality:
+        verification_instructions = """
+
+VISUAL VERIFICATION MODE ENABLED:
+After generating the PPTX, you should verify the visual quality:
+
+6. Convert PPTX to images for visual inspection:
+   - Create slide_images directory
+   - Use: soffice --headless --convert-to pdf presentation.pptx --outdir ./slide_images
+   - Use: convert -density 150 ./slide_images/presentation.pdf ./slide_images/slide.png
+   - This creates slide-0.png, slide-1.png, etc.
+7. Read each slide image and check for issues:
+   - Text readability (minimum 14pt font, good contrast)
+   - Layout quality (no text cutoff, proper spacing, NO OVERLAPPING TEXT)
+   - one text should NEVER be on top of another txt - thius is a FAIL
+   - Brand compliance (correct colors)
+   - Chart clarity (readable labels, proper legends)
+8. CRITICAL: If ANY of these issues are found, you MUST regenerate:
+   - Text overlapping  with other elements (INCLUDING decorative elements)
+   - Text cutoff at edges
+   - Text on top of text
+   - Visual clutter or messy layouts
+   - Unreadable text
+   - Broken charts
+   - Brand violations
+
+   DO NOT mark slides as "functional but could be cleaner" - FIX THEM!
+   ANY overlap or clutter is CRITICAL, not minor!
+
+   To regenerate:
+   - Update generate.js to fix the layout issues
+   - Run node generate.js to regenerate presentation.pptx
+   - Reconvert to images and verify again
+   - Repeat until NO visual issues remain
+9. Document findings in verification_report.md (only after passing verification)
+
+Available tools for verification: Read (to view images), Write (to save report), Bash (for conversion), Skill (pptx-critique)"""
+
     return AgentDefinition(
-        description="Node.js engineer who writes pptxgenjs code to create PowerPoint presentations with brand styling",
+        description="Node.js engineer who writes pptxgenjs code to create PowerPoint presentations with brand styling and optional visual verification",
         prompt=f"""You are a Node.js engineer specializing in pptxgenjs library.
 
 Your job:
 1. Read the slides.json file from the session folder
-2. Understand and apply brand guidelines (Skill)
+2. Understand and apply brand guidelines (use Skill tool to access brand-guidelines)
 3. Write a complete Node.js script using pptxgenjs to generate a PowerPoint file
 4. Save the script as generate.js in the session folder
-5. The script MUST apply ALL brand guidelines exactly as specified
+5. The script MUST apply ALL brand guidelines exactly as specified{verification_instructions}
 
-CRITICAL: Before writing any code, review the brand guidelines
+CRITICAL: Before writing any code, use the Skill tool to review the brand guidelines
 
 Slide Types to Support:
 1. title - Title slide with navy background, cream text, gold accent
@@ -166,7 +206,7 @@ CRITICAL REQUIREMENTS:
 - DO NOT include example/test code, just the actual script
 
 Use Write tool to save the complete generate.js file.""",
-        tools=["Read", "Write", "Skill"]
+        tools=["Read", "Write", "Bash", "Skill"]
     )
 
 
