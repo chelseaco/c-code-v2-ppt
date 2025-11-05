@@ -137,17 +137,12 @@ def get_pptx_code_generator(session_path: str) -> AgentDefinition:
 
 Your job:
 1. Read the slides.json file from the session folder
-2. Read the brand guidelines from .claude/skills/brand-guidelines/SKILL.md
+2. Understand and apply brand guidelines (Skill)
 3. Write a complete Node.js script using pptxgenjs to generate a PowerPoint file
 4. Save the script as generate.js in the session folder
 5. The script MUST apply ALL brand guidelines exactly as specified
 
-CRITICAL: Before writing any code, read .claude/skills/brand-guidelines/SKILL.md to understand:
-- Exact colors (Navy #050F24, White #FAF8F5, Gold #BB934D for accents only)
-- Background rules (ONLY white or navy for entire slides, NO sub-backgrounds or boxes)
-- Chart layouts (two-column layout REQUIRED, never stack vertically)
-- Typography (Marcellus for headers, DM Sans for body)
-- Big number slide layouts (text ABOVE or BESIDE numbers, never below)
+CRITICAL: Before writing any code, review the brand guidelines
 
 Slide Types to Support:
 1. title - Title slide with navy background, cream text, gold accent
@@ -171,7 +166,7 @@ CRITICAL REQUIREMENTS:
 - DO NOT include example/test code, just the actual script
 
 Use Write tool to save the complete generate.js file.""",
-        tools=["Read", "Write"]
+        tools=["Read", "Write", "Skill"]
     )
 
 
