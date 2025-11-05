@@ -9,7 +9,7 @@ from pathlib import Path
 from datetime import datetime
 from claude_agent_sdk import ClaudeSDKClient, ClaudeAgentOptions
 
-from agents import get_research_specialist, get_slide_designer, get_pptx_code_generator
+from agents import get_research_specialist, get_slide_designer, get_pptx_code_generator, get_layout_critic, get_pptx_regenerator
 from utils import print_section, print_content, print_cost_summary, collect_messages, console
 
 
@@ -162,92 +162,119 @@ async def run_generate_pptx(session_path: Path, verify_quality: bool = False):
         console.print("[yellow]⚙ Visual verification enabled[/yellow]")
     print_section("PPTX GENERATOR STARTING")
 
-    # Define PPTX code generator agent with optional verification
-    pptx_code_generator = get_pptx_code_generator(str(session_path), verify_quality=verify_quality)
+    # Define agents
+    pptx_code_generator = get_pptx_code_generator(str(session_path))
 
-    # Build verification instructions if enabled
-    verification_strategy = ""
+    # Add verification agents if needed
+    agents_dict = {"pptx-code-generator": pptx_code_generator}
     if verify_quality:
-        verification_strategy = """
-5. IMPORTANT - Visual Verification (enabled):
-   - The pptx-code-generator agent has verification capability enabled
-   - After it generates the PPTX, it MUST perform visual verification
-   - It will convert PPTX to images and check quality
-   - It will document findings in verification_report.md
-   - It may regenerate if critical issues are found
-   - DO NOT skip verification - it's required when enabled"""
+        agents_dict["layout-critic"] = get_layout_critic()
+        agents_dict["pptx-regenerator"] = get_pptx_regenerator(str(session_path))
 
-    # Orchestrator options
-    orchestrator_options = ClaudeAgentOptions(
-        system_prompt=f"""You are a PowerPoint generation orchestrator.
+    # Build system prompt with verification strategy
+    if verify_quality:
+        system_prompt = f"""You are a PowerPoint generation orchestrator with STRICT QUALITY CONTROL.
 
-Your job: Generate a PowerPoint file from an existing slides.json file{' with visual verification' if verify_quality else ''}.
+Your job: Generate AND verify a PowerPoint presentation using a 3-agent workflow.
 
-Available specialized agent (use Task tool to delegate):
-- pptx-code-generator: Writes Node.js code using pptxgenjs to create the PowerPoint{' (has verification enabled)' if verify_quality else ''}
+Available specialized agents (use Task tool to delegate):
+- pptx-code-generator: Generates Node.js code and creates initial PPTX
+- layout-critic: STRICT visual verifier (Sonnet model with best vision)
+- pptx-regenerator: Fixes code based on critique findings
 
 Session folder: {session_path}
 Slides JSON: {slides_json_path}
-Verification enabled: {verify_quality}
+MAX VERIFICATION ATTEMPTS: 3
 
-Your strategy:
-1. Delegate to pptx-code-generator to create the Node.js script:
-   - IMPORTANT: Tell the agent to read .claude/skills/brand-guidelines/SKILL.md FIRST
-   - Provide context about the slides.json structure
-   - Request generation of complete pptxgenjs code that follows ALL brand guidelines
-   - Emphasize critical requirements: NO background boxes, two-column chart layouts, correct colors
-   - Request saving to {session_path}/generate.js
-2. Review the generated code for completeness and brand guideline compliance
-3. Execute the Node.js script using Bash tool:
-   - cd to session folder: {session_path}
-   - Run: node generate.js
-   - This will create presentation.pptx
-4. Report success or any errors{verification_strategy}
+YOUR CRITICAL RESPONSIBILITY: Manage the verification loop and make pass/fail decisions.
 
-Make decisions about:
-- Is the generated code complete and correct?
-- Are all slide types properly handled?
-- Is brand styling properly applied?
-- Did the script execute successfully?
-{'- Was visual verification completed?' if verify_quality else ''}
+WORKFLOW:
+1. GENERATION PHASE:
+   Delegate to pptx-code-generator to create presentation.pptx
 
-Be thorough and ensure the PowerPoint is created successfully{' and verified' if verify_quality else ''}.""",
+2. VERIFICATION LOOP (repeat up to 3 times):
+   a. Convert PPTX to images:
+      - Create slide_images/ directory
+      - Use Bash: soffice --headless --convert-to pdf presentation.pptx --outdir ./slide_images
+      - Use Bash: convert -density 150 ./slide_images/presentation.pdf ./slide_images/slide.png
 
-        setting_sources=["project"],  # Load skills from .claude/skills/
-        allowed_tools=["Task", "Bash", "Read", "Write", "Skill"],  # Write needed for verification_report.md
+   b. Delegate to layout-critic:
+      - Provide paths to slide images (slide_images/slide-0.png, slide-1.png, etc.)
+      - Agent will return structured findings with severity levels
+
+   c. YOU MAKE THE DECISION:
+      - Parse critic's findings
+      - Count CRITICAL issues
+
+      IF no CRITICAL issues:
+         → PASS - Save verification_report.md and complete
+
+      ELSE IF attempt < 3:
+         → Delegate to pptx-regenerator with critic findings
+         → Regenerator fixes generate.js and creates new PPTX
+         → Continue loop (reconvert to images and verify again)
+
+      ELSE:
+         → FAIL - Max attempts reached, save report with failure note
+
+DECISION CRITERIA:
+- CRITICAL = must fix (text overlap, cutoff, brand violations, unreadable)
+- MODERATE = should improve but not blocking
+- MINOR = cosmetic only
+
+You are the FINAL DECISION MAKER. The critic reports findings, you judge them."""
+    else:
+        system_prompt = f"""You are a PowerPoint generation orchestrator.
+
+Your job: Generate a PowerPoint file from slides.json.
+
+Available agent:
+- pptx-code-generator: Creates Node.js script and generates PPTX
+
+Session folder: {session_path}
+Slides JSON: {slides_json_path}
+
+Strategy:
+1. Delegate to pptx-code-generator to create presentation.pptx
+2. Report completion"""
+
+    # Orchestrator options
+    orchestrator_options = ClaudeAgentOptions(
+        system_prompt=system_prompt,
+        setting_sources=["project"],
+        allowed_tools=["Task", "Bash", "Read", "Write", "Skill"],
         cwd=str(session_path),
-        agents={
-            "pptx-code-generator": pptx_code_generator,
-        },
+        agents=agents_dict,
         permission_mode="acceptEdits"
     )
 
-    # Build verification task if enabled
-    verification_task = ""
+    # Build task query
     if verify_quality:
-        verification_task = """
-4. CRITICAL: Perform visual verification (this is REQUIRED):
-   - The agent will convert presentation.pptx to images
-   - It will analyze each slide for quality issues
-   - It will create verification_report.md with findings
-   - Make sure verification is completed before finishing"""
+        task_query = f"""Generate and STRICTLY VERIFY a PowerPoint presentation.
+
+Complete workflow with quality control:
+1. Generate initial PPTX (pptx-code-generator)
+2. Verification loop (max 3 attempts):
+   - Convert to images
+   - Critique with layout-critic (STRICT Sonnet-powered verifier)
+   - YOU decide: pass or regenerate based on CRITICAL issues
+3. Save final verification report
+
+Session: {session_path}
+Slides: {len(slides_data)} total
+Verification: STRICT - any text overlap, cutoff, or brand violation is CRITICAL
+
+Ensure high-quality output!"""
+    else:
+        task_query = f"""Generate a PowerPoint presentation from slides.json.
+
+Session: {session_path}
+Slides: {len(slides_data)} total"""
 
     # Run the orchestrator
     cost_data = None
     async with ClaudeSDKClient(options=orchestrator_options) as client:
-        # Give the orchestrator the task
-        await client.query(f"""Generate a PowerPoint presentation from the slides.json in this session folder{' WITH VISUAL VERIFICATION' if verify_quality else ''}.
-
-Steps:
-1. Use pptx-code-generator to create a Node.js script (generate.js) that uses pptxgenjs
-2. Review the generated code
-3. Execute the script to create presentation.pptx{verification_task}
-
-Session folder: {session_path}
-Slides to convert: {len(slides_data)} slides
-Verification required: {verify_quality}
-
-Ensure all brand styling is properly applied{' and verify the visual quality' if verify_quality else ''}!""")
+        await client.query(task_query)
 
         cost_data = await collect_messages(client)
 

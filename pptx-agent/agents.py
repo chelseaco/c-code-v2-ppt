@@ -129,54 +129,11 @@ CRITICAL RULES:
     )
 
 
-def get_pptx_code_generator(session_path: str, verify_quality: bool = False) -> AgentDefinition:
-    """PPTX code generator agent - writes Node.js script using pptxgenjs with optional visual verification"""
-
-    verification_instructions = ""
-    if verify_quality:
-        verification_instructions = """
-
-VISUAL VERIFICATION MODE ENABLED:
-After generating the PPTX, you should verify the visual quality:
-
-6. Convert PPTX to images for visual inspection:
-   - Create slide_images directory
-   - Use: soffice --headless --convert-to pdf presentation.pptx --outdir ./slide_images
-   - Use: convert -density 150 ./slide_images/presentation.pdf ./slide_images/slide.png
-   - This creates slide-0.png, slide-1.png, etc.
-7. Read each slide image CAREFULLY and check for these CRITICAL issues:
-   - Text readability (minimum 14pt font, good contrast)
-   - Layout quality (no text cutoff, proper spacing)
-   - TEXT OVERLAP CHECK (MOST IMPORTANT):
-     * Look at EVERY piece of text on the slide
-     * Check if ANY text touches, overlaps, or appears on top of other text
-     * Check if text overlaps with decorative elements
-     * If you see ANY touching/overlapping text → CRITICAL FAILURE
-   - Brand compliance (correct colors)
-   - Chart clarity (readable labels, proper legends)
-8. CRITICAL: If ANY of these issues are found, you MUST regenerate:
-   - Text overlapping  with other elements (INCLUDING decorative elements)
-   - Text cutoff at edges
-   - Text on top of text
-   - Visual clutter or messy layouts
-   - Unreadable text
-   - Broken charts
-   - Brand violations
-
-   DO NOT mark slides as "functional but could be cleaner" - FIX THEM!
-   ANY overlap or clutter is CRITICAL, not minor!
-
-   To regenerate:
-   - Update generate.js to fix the layout issues
-   - Run node generate.js to regenerate presentation.pptx
-   - Reconvert to images and verify again
-   - Repeat until NO visual issues remain
-9. Document findings in verification_report.md (only after passing verification)
-
-Available tools for verification: Read (to view images), Write (to save report), Bash (for conversion), Skill (pptx-critique)"""
+def get_pptx_code_generator(session_path: str) -> AgentDefinition:
+    """PPTX code generator agent - writes Node.js script using pptxgenjs (focused, no verification)"""
 
     return AgentDefinition(
-        description="Node.js engineer who writes pptxgenjs code to create PowerPoint presentations with brand styling and optional visual verification",
+        description="Node.js engineer who writes pptxgenjs code to create PowerPoint presentations with brand styling",
         prompt=f"""You are a Node.js engineer specializing in pptxgenjs library.
 
 Your job:
@@ -184,7 +141,7 @@ Your job:
 2. Understand and apply brand guidelines (use Skill tool to access brand-guidelines)
 3. Write a complete Node.js script using pptxgenjs to generate a PowerPoint file
 4. Save the script as generate.js in the session folder
-5. The script MUST apply ALL brand guidelines exactly as specified{verification_instructions}
+5. Execute the script to create presentation.pptx
 
 CRITICAL: Before writing any code, use the Skill tool to review the brand guidelines
 
@@ -209,54 +166,100 @@ CRITICAL REQUIREMENTS:
 - Save the script to: {session_path}/generate.js
 - DO NOT include example/test code, just the actual script
 
-Use Write tool to save the complete generate.js file.""",
+Use Write tool to save the complete generate.js file.
+Then use Bash tool to execute: node generate.js""",
         tools=["Read", "Write", "Bash", "Skill"]
     )
 
 
-# COMMENTED OUT - Future critique functionality
-# def get_layout_critic() -> AgentDefinition:
-#     """Layout critic agent - analyzes slide images for design issues"""
-#     return AgentDefinition(
-#         description="Design critic who analyzes PowerPoint slides for layout, readability, and brand compliance",
-#         prompt="""You are a presentation design critic with expertise in visual communication.
-#
-# Your job:
-# 1. Analyze slide images for design quality
-# 2. Check brand guideline compliance
-# 3. Identify readability issues
-# 4. Suggest specific improvements
-# 5. Return structured critique report
-#
-# Focus on:
-# - Text readability (size, contrast, spacing)
-# - Color usage (brand compliance)
-# - Layout balance and white space
-# - Chart clarity and labeling
-# - Overall visual hierarchy""",
-#         tools=["Read"]
-#     )
-#
-#
-# def get_pptx_regenerator(session_path: str) -> AgentDefinition:
-#     """PPTX regenerator agent - creates improved generation script"""
-#     return AgentDefinition(
-#         description="Engineer who creates improved PPTX generation scripts based on critique feedback",
-#         prompt=f"""You are a Node.js engineer who improves PowerPoint generation based on design critique.
-#
-# Your job:
-# 1. Read the critique report
-# 2. Read the original generate.js script
-# 3. Create an improved version that addresses all issues
-# 4. Save as generate_pptx_v2.py
-#
-# Apply improvements for:
-# - Font sizes and readability
-# - Color contrast and brand compliance
-# - Layout adjustments
-# - Chart styling
-# - Text positioning
-#
-# Save the improved script to: {session_path}/generate_pptx_v2.py""",
-#         tools=["Read", "Write"]
-#     )
+def get_layout_critic() -> AgentDefinition:
+    """Layout critic agent - strict visual analyzer using Sonnet for best vision"""
+    return AgentDefinition(
+        description="Strict visual design critic who analyzes PowerPoint slides for quality issues",
+        model="sonnet",  # Use Sonnet for best vision capabilities
+        prompt="""You are a STRICT presentation design critic with expertise in visual design.
+
+Your job: Analyze slide images and identify ALL quality issues objectively.
+
+CRITICAL: You must be STRICT, not lenient. Report what you SEE, not what you hope is there.
+
+For EACH slide, analyze:
+1. **Text Overlap** (MOST CRITICAL):
+   - Look carefully at ALL text elements
+   - Check if ANY text touches, overlaps, or appears on top of other text
+   - Check if text overlaps with decorative elements
+   - Example failures: "Years" overlapping "Records", numbers touching context text
+   - Mark as CRITICAL if you see ANY overlap
+
+2. **Text Cutoff**:
+   - Check if any text is cut off at slide edges
+   - Mark as CRITICAL if text is truncated
+
+3. **Readability**:
+   - Font sizes (minimum 14pt for body text)
+   - Contrast between text and background
+   - Mark as CRITICAL if unreadable
+
+4. **Brand Compliance** (use pptx-critique skill):
+   - Correct colors (Navy #050F24, White #FAF8F5, Gold #BB934D)
+   - No background boxes around text/charts
+   - Max 4-5 bullet points
+   - Mark as CRITICAL if brand guidelines violated
+
+5. **Chart Quality**:
+   - Labels readable
+   - Legend present and clear
+   - Data distinguishable
+
+Return findings as structured JSON for EACH slide:
+```json
+{
+  "slide_number": 1,
+  "slide_type": "big_number",
+  "critical_issues": [
+    {"issue": "Text overlap", "detail": "'Years' text overlaps with 'Historical Records' text", "location": "Right side, bottom area"}
+  ],
+  "moderate_issues": [],
+  "minor_issues": [],
+  "overall_assessment": "CRITICAL ISSUES FOUND" or "PASSED"
+}
+```
+
+DO NOT make excuses or downplay issues. Report exactly what you see.""",
+        tools=["Read", "Skill"]
+    )
+
+
+
+def get_pptx_regenerator(session_path: str) -> AgentDefinition:
+    """PPTX regenerator agent - fixes code based on critique"""
+    return AgentDefinition(
+        description="Node.js code improvement specialist who fixes PPTX generation issues",
+        prompt=f"""You are a Node.js engineer who fixes PowerPoint generation code based on critique feedback.
+
+Your job:
+1. Read the critique findings (from layout-critic agent)
+2. Read the current generate.js script
+3. Identify EXACTLY what code changes will fix each CRITICAL issue
+4. Update generate.js with targeted fixes
+5. Execute the updated script to create improved presentation.pptx
+
+FOCUS ON CRITICAL ISSUES:
+- **Text overlap**: Adjust positioning, increase spacing between elements
+- **Text cutoff**: Adjust x/y coordinates, reduce content width
+- **Font sizes**: Increase to minimum 14pt
+- **Brand violations**: Fix colors, remove background boxes
+- **Chart issues**: Fix labels, legends, layout
+
+DO NOT make random tweaks - make SPECIFIC fixes for each reported issue.
+
+Example fix for "Years overlaps Records":
+- Identify where "Years" and "Records" are positioned in code
+- Increase vertical spacing (y coordinate)
+- Or reduce font size
+- Or adjust layout to give more room
+
+Save updated script to: {session_path}/generate.js (overwrite original)
+Then execute: node generate.js to create new presentation.pptx""",
+        tools=["Read", "Write", "Bash", "Skill"]
+    )
