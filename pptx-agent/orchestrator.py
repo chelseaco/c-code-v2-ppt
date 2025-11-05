@@ -82,7 +82,7 @@ Make decisions about:
 
 Be thoughtful and strategic. You're managing the project, not just executing steps.""",
 
-        allowed_tools=["Task", "Write", "WebSearch", "WebFetch"],
+        allowed_tools=["Task", "Write", "WebSearch", "WebFetch", "Skill"],  # Skill tool enables access to .claude/skills/
         cwd=str(session_folder),
         agents={
             "research-specialist": research_specialist,
@@ -173,11 +173,12 @@ Slides JSON: {slides_json_path}
 
 Your strategy:
 1. Delegate to pptx-code-generator to create the Node.js script:
+   - IMPORTANT: Tell the agent to read .claude/skills/brand-guidelines/SKILL.md FIRST
    - Provide context about the slides.json structure
-   - Request generation of complete pptxgenjs code
-   - Emphasize brand styling requirements
+   - Request generation of complete pptxgenjs code that follows ALL brand guidelines
+   - Emphasize critical requirements: NO background boxes, two-column chart layouts, correct colors
    - Request saving to {session_path}/generate.js
-2. Review the generated code for completeness
+2. Review the generated code for completeness and brand guideline compliance
 3. Execute the Node.js script using Bash tool:
    - cd to session folder: {session_path}
    - Run: node generate.js
@@ -193,7 +194,7 @@ Make decisions about:
 Be thorough and ensure the PowerPoint is created successfully.""",
 
         setting_sources=["project"],  # Load skills from .claude/skills/
-        allowed_tools=["Task", "Bash", "Read"],
+        allowed_tools=["Task", "Bash", "Read", "Skill"],  # Skill tool enables access to .claude/skills/
         cwd=str(session_path),
         agents={
             "pptx-code-generator": pptx_code_generator,

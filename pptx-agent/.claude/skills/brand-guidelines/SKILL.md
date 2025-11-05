@@ -7,83 +7,51 @@ description: Applies brand colors and typography to any sort of powerpoint/pptx.
 
 ## Colors
 
-### Primary
-- Navy Blue: #050F24 (Headers, body text)
-- Gold: #BB934D (Accents, section headers, highlights)
-- Cream White: #FAF8F5 (Backgrounds, light text)
-
-### Secondary
-- Sand: #B4AD93 (Supporting text, subtle accents)
-- Beige: #EAE0CF (Alternate backgrounds, callout boxes)
-
-## Backgrounds - CRITICAL RULES
-
-**ONLY two background options for entire slides:**
-1. **White background (#FAF8F5)** → Use Navy Blue (#050F24) for all text and titles
-2. **Navy background (#050F24)** → Use White (#FAF8F5) for all text and titles
-
-**Strict Requirements:**
-- NO sub-backgrounds or background boxes within slides
-- NO beige, sand, or gold backgrounds anywhere
-- Title slide: Navy background with white text (required)
-- Content slides: White background with navy text (standard)
-- Navy background slides: Can be used for first/last slide or special emphasis slides
-- Gold (#BB934D): ONLY for accents (underlines, separators, icons) - NEVER for titles or backgrounds
+- **Navy Blue:** #050F24 (text, headers)
+- **White:** #FAF8F5 (backgrounds, text on navy)
+- **Gold:** #BB934D (accents only - never backgrounds or titles)
 
 ## Typography
 
-### Headers: Marcellus
-- Slide titles: 36-44pt
-- Section headers: 24-28pt
-- Avoid using bold with headers
+- **Headers:** Marcellus, 36-44pt (titles), 24-28pt (sections) and Big Numbers (60-70 pt)
+- **Body:** DM Sans, 16-18pt
+- **Minimum:** 14pt for any text
 
-### Body: DM Sans
-- Body text: 16-18pt
-- Captions: 14pt
+## Critical Rules
 
-## Slide Layouts
+### Titles
+- Always on their own line. Never in a sub column (no bold)
 
-### Title Slide
-- Background: Navy Blue (#050F24) - REQUIRED
-- Title: Marcellus, White (#FAF8F5)
-- Subtitle: DM Sans, White (#FAF8F5)
-- Accent: Gold line separator (optional)
-- Text should be centered vertically and horizontally
+### Backgrounds
+- **ONLY white (#FAF8F5) or navy (#050F24) for entire slides**
+- **NO sub-backgrounds, boxes, or shapes within slides**
+- Title slide: Navy background, white text, light font
+- Content slides: White background, navy text
+- Text sits DIRECTLY on background - never in boxes
 
-### Content Slide (Standard)
-- Background: White (#FAF8F5)
-- Title: Marcellus, Navy Blue (#050F24), optional Gold underline for accent
-- Body: DM Sans, Navy Blue (#050F24)
-- NO background boxes or sub-backgrounds
+### Charts
+- **Use two-column layout:** Left 40% (insights), Right 60% (chart)
+- **Use one-column layout** if there is LOTS of data
+- **Title on own line
+- **NO background boxes** around or below charts
+- Chart colors: Gold, Navy
+- If context needed, use two-column; otherwise full-slide chart only
 
-### Emphasis Slide (Optional)
-- Background: Navy Blue (#050F24)
-- Title: Marcellus, White (#FAF8F5)
-- Body: DM Sans, White (#FAF8F5)
-- Use sparingly for impact (e.g., closing slide, key message)
+### Big Numbers
+- White background only
+- Numbers: Gold, 70pt 
+- Center content
+- Labels: Navy, 18-24pt
+- Context text: ABOVE or BESIDE numbers, never below
+- NO background boxes behind text
 
-### Product Slide
-- Background: White (#FAF8F5) - ONLY
-- Title: Marcellus, Navy Blue (#050F24)
-- Left: Product details with optional Gold accents (not section headers)
-- Right: Product image (40-50%)
-- Body: DM Sans, Navy Blue (#050F24)
+## Slide Types
 
-## Best Practices
+**Title:** Navy background, white text, centered vertically and horizontally. Light thin divider lines
+**Content:** White background, navy text, optional gold underline
+**Chart:** Two columns (insights left, chart right) on white background
+**Big Number:** numbers above, Context below,  white background (center)
+**Emphasis:** Navy background, white text (use sparingly)
 
-### Do
-- Use Gold sparingly for impact
-- Maintain 30-40% white space
-- Keep bullets to 4-5 max
-- High-quality product photography
-- make sure all side title are in the same place on eachlls slide (first and last slide is an exception)
-
-### Don't
-- Use more than 3 colors per slide
-- Use text smaller than 14pt
-- Use gold or sand as background colors
-- Use beige (#EAE0CF) as slide backgrounds
-- Create sub-backgrounds or background boxes within slides
-- Use gold for titles (gold is for accents only)
-- Mix white and navy text on the same background
-- Clutter slides
+## General
+ - Avoid clutter
